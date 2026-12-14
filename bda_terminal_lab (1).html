@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BDA Terminal Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #141414;
+  --panel: #1f1f1f;
+  --panel2: #2b2b2b;
+  --line: #333333;
+  --ink: #f2f2f2;
+  --dim: #9e9e9e;
+  --acc: #0078d4;
+  --acc-hover: #1a86d9;
+  --ok: #16c60c;
+  --bad: #e74856;
+  --term: #0c0c0c;
+  /* Campbell ANSI palette */
+  --c-fg: #cccccc;
+  --c-white: #f2f2f2;
+  --c-green: #16c60c;
+  --c-blue: #3b78ff;
+  --c-cyan: #61d6d6;
+  --c-yellow: #f9f1a5;
+  --c-purple: #b4009e;
+  --c-red: #e74856;
+  --c-gray: #767676;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 14.5px/1.5 'Segoe UI', system-ui, -apple-system, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+button:hover:not(:disabled) { background: #353535; }
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+button.on:hover:not(:disabled) { background: var(--acc-hover); }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+header b { font-size: 17px; margin-right: auto; letter-spacing: -0.2px; }
+#stats { font-size: 13px; color: var(--dim); font-family: 'Cascadia Mono', Consolas, 'JetBrains Mono', monospace; }
+#tabs { width: 100%; display: flex; gap: 6px; flex-wrap: wrap; }
+#tabs button { font-size: 13.5px; padding: 5px 11px; }
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) 3fr;
+  gap: 12px;
+  padding: 12px;
+}
+aside {
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+}
+#steps { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+#steps button { padding: 5px 0; font-size: 13px; font-weight: 600; }
+#steps .done { border-color: var(--ok); color: var(--ok); }
+#steps .on { color: #fff; }
+#title { font-size: 17px; margin: 14px 0 6px; line-height: 1.35; }
+#where { color: var(--dim); margin: 0 0 8px; font-size: 13.5px; }
+#status { min-height: 22px; margin: 4px 0 10px; font-size: 13.5px; font-weight: 500; }
+
+pre {
+  font: 13.5px/1.45 'Cascadia Mono', 'Cascadia Code', Consolas, 'JetBrains Mono', monospace;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.box {
+  background: var(--term);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  margin: 8px 0 12px;
+}
+.ans-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.nav-row { margin-top: auto; padding-top: 10px; display: flex; gap: 8px; }
+
+/* Windows 11 Terminal Window */
+#work {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--term);
+}
+.wt-bar {
+  background: #1f1f1f;
+  padding: 6px 8px 0 8px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid #141414;
+  user-select: none;
+}
+.wt-tabs { display: flex; align-items: flex-end; gap: 3px; flex: 1; min-width: 0; }
+.wt-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px 7px;
+  font-size: 12.5px;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wt-tab:hover:not(.active) { background: #2a2a2a; color: var(--ink); }
+.wt-tab.active {
+  background: var(--term);
+  color: var(--ink);
+  border-color: var(--line);
+  position: relative;
+  top: 1px;
+}
+.wt-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  font: 700 9.5px/1 'Cascadia Mono', Consolas, monospace;
+}
+.wt-icon.ps { background: #012456; color: #ffffff; border: 1px solid #3b78ff; }
+.wt-icon.wsl { background: #e95420; color: #ffffff; }
+.wt-icon.java { background: #0078d4; color: #ffffff; }
+.wt-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 5px;
+}
+.wt-captions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.wt-captions span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+/* Terminal Viewport */
+#screen {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 12px;
+  cursor: text;
+  background: var(--term);
+  font: 14px/1.45 'Cascadia Mono', 'Cascadia Code', Consolas, 'JetBrains Mono', monospace;
+  color: var(--c-fg);
+}
+#log { white-space: pre-wrap; word-break: break-word; }
+#row { display: flex; align-items: baseline; }
+#prompt { white-space: pre; flex-shrink: 0; }
+#cmd {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--c-white);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  caret-color: var(--c-white);
+}
+
+/* Campbell ANSI span classes */
+.c-fg { color: var(--c-fg); }
+.c-w { color: var(--c-white); }
+.c-g { color: var(--c-green); }
+.c-b { color: var(--c-blue); }
+.c-c { color: var(--c-cyan); }
+.c-y { color: var(--c-yellow); }
+.c-p { color: var(--c-purple); }
+.c-r { color: var(--c-red); }
+.c-d { color: var(--c-gray); }
+
+/* GNU Nano Overlay */
+#nano {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--term);
+  font: 14px/1.45 'Cascadia Mono', Consolas, 'JetBrains Mono', monospace;
+}
+.nano-top {
+  background: var(--c-white);
+  color: var(--term);
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.nano-top span { margin-right: auto; }
+.nano-top button {
+  padding: 2px 8px;
+  font-size: 12px;
+  background: #2b2b2b;
+  color: #fff;
+  border-color: #444;
+}
+#ntext {
+  flex: 1;
+  resize: none;
+  padding: 10px 12px;
+  background: var(--term);
+  color: var(--c-white);
+  border: 0;
+  outline: 0;
+  font: inherit;
+  white-space: pre;
+  tab-size: 4;
+}
+.nano-msg {
+  text-align: center;
+  color: var(--c-yellow);
+  font-size: 12.5px;
+  min-height: 20px;
+  padding: 2px 8px;
+}
+.nano-foot {
+  background: #1a1a1a;
+  border-top: 1px solid var(--line);
+  padding: 5px 10px;
+  font-size: 12.5px;
+  color: var(--c-fg);
+  display: flex;
+  gap: 16px;
+}
+.nano-foot b { background: var(--c-white); color: var(--term); padding: 0 4px; margin-right: 4px; }
+
+/* Java Editor */
+#javaBox { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#code {
+  flex: 1;
+  resize: none;
+  padding: 12px;
+  background: #181818;
+  color: var(--c-white);
+  border: 0;
+  outline: 0;
+  font: 14px/1.5 'Cascadia Mono', 'Cascadia Code', Consolas, 'JetBrains Mono', monospace;
+  white-space: pre;
+  tab-size: 4;
+}
+#out {
+  height: 35%;
+  overflow: auto;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--term);
+  color: var(--c-fg);
+}
+
+[hidden] { display: none !important; }
+
+@media (max-width: 850px) {
+  html, body { height: auto; }
+  main { grid-template-columns: 1fr; }
+  #work { height: 75vh; }
+  .wt-captions { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <b>BDA Terminal Lab</b>
+  <span id="stats"></span>
+  <button id="mStudy">Study</button>
+  <button id="mTest">Test</button>
+  <button id="reset">Restart topic</button>
+  <nav id="tabs"></nav>
+</header>
+
+<main>
+  <aside>
+    <div id="steps"></div>
+    <h2 id="title"></h2>
+    <p id="where"></p>
+    <p id="status" role="status"></p>
+    <div id="help">
+      <button id="show">Show answer</button>
+      <div id="ansBox" class="box" hidden>
+        <pre id="ans"></pre>
+        <div class="ans-actions">
+          <button id="copyAns">Copy</button>
+          <button id="type">Type it for me</button>
+        </div>
+      </div>
+    </div>
+    <div class="nav-row">
+      <button id="prev">Previous</button>
+      <button id="next">Next</button>
+    </div>
+  </aside>
+
+  <section id="work">
+    <!-- Windows 11 Terminal Tab Strip -->
+    <div class="wt-bar">
+      <div class="wt-tabs" id="wtTermTabs">
+        <button class="wt-tab" id="tabPS" type="button">
+          <span class="wt-icon ps">PS</span>
+          <span>Windows PowerShell</span>
+        </button>
+        <button class="wt-tab active" id="tabWSL" type="button">
+          <span class="wt-icon wsl">U</span>
+          <span id="tabWSLLabel">Ubuntu (WSL)</span>
+        </button>
+      </div>
+      <div class="wt-tabs" id="wtJavaTabs" hidden>
+        <div class="wt-tab active">
+          <span class="wt-icon java">J</span>
+          <span id="javaTabLabel">SparkFilter.java</span>
+        </div>
+      </div>
+      <div class="wt-right">
+        <button id="check" class="on" hidden>Check this step</button>
+        <div class="wt-captions" aria-hidden="true">
+          <span>&#8212;</span><span>&#9633;</span><span>&#215;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Terminal Viewport -->
+    <div id="screen">
+      <div id="log"></div>
+      <div id="row">
+        <span id="prompt"></span><input id="cmd" aria-label="Terminal command" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+    </div>
+
+    <!-- GNU Nano Overlay -->
+    <div id="nano" hidden>
+      <div class="nano-top">
+        <span id="nname">GNU nano 6.2</span>
+        <button id="nsave" type="button">Save (Ctrl+O)</button>
+        <button id="nexit" type="button">Exit (Ctrl+X)</button>
+      </div>
+      <textarea id="ntext" aria-label="nano editor" spellcheck="false"></textarea>
+      <div class="nano-msg" id="nmsg"></div>
+      <div class="nano-foot">
+        <span><b>^O</b>Write Out</span>
+        <span><b>^X</b>Exit</span>
+      </div>
+    </div>
+
+    <!-- Java Editor + Spark Console -->
+    <div id="javaBox" hidden>
+      <textarea id="code" aria-label="Java editor" spellcheck="false"></textarea>
+      <pre id="out"></pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// =========================================================================
+// 1. DATASETS & CURRICULUM (5 PRACTICALS x 10 SUB-QUESTIONS = 50)
+// =========================================================================
+const S6 = "101,Ananya,CSE,20,85\n102,Rahul,AIML,21,78\n103,Meera,CSE,20,92\n104,Arjun,AIML,22,67\n105,Divya,CSE,21,88\n106,Kiran,AIML,20,74\n";
+const S3 = "101,Ananya,CSE,20,85\n102,Rahul,AIML,21,78\n103,Meera,CSE,20,92\n"; // 57 bytes
+const PW = "root:x:0:0:root:/root:/bin/bash\nstudent1:x:1001:1001:Student One:/home/student1:/bin/bash\nstudent2:x:1002:1002:Student Two:/home/student2:/bin/sh\nguest:x:1003:1003:Guest User:/home/guest:/bin/bash\n";
+const H = '/user/student/bda', F = H + '/input/students.csv';
+
+/* Statements within a single sub-question are separated by a line containing only ~ */
+const T = {
+  hive: {
+    name: 'Hive', sets: 'Sets 2, 4, 6, 8, 10', q: [
+      ['Create database bda_lab and select it.', 'CREATE DATABASE bda_lab;\n~\nUSE bda_lab;'],
+      ['Create table students (id, name, department, age, marks), comma delimited.', "CREATE TABLE students (\n  id INT, name STRING, department STRING,\n  age INT, marks INT\n) ROW FORMAT DELIMITED\nFIELDS TERMINATED BY ','\nSTORED AS TEXTFILE;"],
+      ['Display the tables in the current database.', 'SHOW TABLES;'],
+      ['Load students.csv from the local file system.', "LOAD DATA LOCAL INPATH '/home/exam/bda_lab/hive/students.csv'\nINTO TABLE students;"],
+      ['Display all records.', 'SELECT * FROM students;'],
+      ['Sort marks ascending using ORDER BY.', 'SELECT * FROM students ORDER BY marks ASC;'],
+      ['Demonstrate SORT BY in descending order.', 'SELECT * FROM students SORT BY marks DESC;'],
+      ['Count students by department.', 'SELECT department, COUNT(*)\nFROM students GROUP BY department;'],
+      ['Departments whose average marks exceed 80.', 'SELECT department, AVG(marks)\nFROM students GROUP BY department\nHAVING AVG(marks) > 80;'],
+      ['SUM, AVG, MIN and MAX of marks.', 'SELECT SUM(marks), AVG(marks), MIN(marks), MAX(marks)\nFROM students;']
+    ]
+  },
+  hdfs: {
+    name: 'HDFS', sets: 'Sets 1, 4, 7, 9', q: [
+      ['Create /user/student/bda/input in HDFS.', `hdfs dfs -mkdir -p ${H}/input`],
+      ['List the contents of /user/student/bda.', `hdfs dfs -ls ${H}`],
+      ['Upload students.csv to the HDFS input directory.', `hdfs dfs -put students.csv ${H}/input/`],
+      ['Display the uploaded file using an HDFS command.', `hdfs dfs -cat ${F}`],
+      ['Download students.csv to a local output directory.', `mkdir -p output\n~\nhdfs dfs -get ${F} output/`],
+      ['Copy students.csv to /user/student/bda/backup.', `hdfs dfs -mkdir -p ${H}/backup\n~\nhdfs dfs -cp ${F} ${H}/backup/`],
+      ['Rename/move the backup to students_backup.csv.', `hdfs dfs -mv ${H}/backup/students.csv ${H}/backup/students_backup.csv`],
+      ['Create local notes.txt with the two required lines.', "cat > notes.txt <<'EOF'\nHadoop stores large files across a distributed file system.\nHDFS supports reliable storage and data access.\nEOF"],
+      ['Display the file size in bytes using -stat %b.', `hdfs dfs -stat %b ${F}`],
+      ['Delete the backup and verify removal.', `hdfs dfs -rm ${H}/backup/students_backup.csv\n~\nhdfs dfs -ls ${H}/backup`]
+    ]
+  },
+  pig: {
+    name: 'Pig', sets: 'Sets 1, 3, 6, 9', q: [
+      ['Load students.csv with schema and comma delimiter.', "A = LOAD 'students.csv' USING PigStorage(',')\nAS (id:int, name:chararray, department:chararray,\n  age:int, marks:int);"],
+      ['Display all records using DUMP.', 'DUMP A;'],
+      ['Display the schema using DESCRIBE.', 'DESCRIBE A;'],
+      ['Use FOREACH to iterate through student records.', 'B = FOREACH A GENERATE *;\n~\nDUMP B;'],
+      ['Display only id and name.', 'C = FOREACH A GENERATE id, name;\n~\nDUMP C;'],
+      ['Display name, department and marks.', 'D = FOREACH A GENERATE name, department, marks;\n~\nDUMP D;'],
+      ['Filter students with marks at least 80.', 'E = FILTER A BY marks >= 80;\n~\nDUMP E;'],
+      ['Load passwd_sample.txt with a colon delimiter.', "P = LOAD 'passwd_sample.txt' USING PigStorage(':')\nAS (username:chararray, password:chararray,\n  uid:int, gid:int, comment:chararray,\n  home:chararray, shell:chararray);"],
+      ['Display username, UID and GID.', 'F = FOREACH P GENERATE username, uid, gid;\n~\nDUMP F;'],
+      ['Filter marks >= 75 (equivalent of an Eval function).', 'G = FILTER A BY marks >= 75;\n~\nDUMP G;']
+    ]
+  }
+};
+
+const imp = 'import org.apache.spark.sql.*;';
+const ses = n => `SparkSession spark = SparkSession.builder()\n    .appName("${n}").master("local[*]").getOrCreate();`;
+const readCsv = 'spark.read()\n    .option("header", "false").option("inferSchema", "true")\n    .csv("students.csv")';
+const cols = '.toDF("id", "name", "department", "age", "marks");';
+
+T.sf = {
+  name: 'Spark Filter', sets: 'Sets 5, 10', cls: 'SparkFilter', q: [
+    ['Import the required Spark SQL classes.', imp],
+    ['Create a SparkSession.', ses('SparkFilter')],
+    ['Read students.csv into DataFrame df with column names.', `Dataset<Row> df = ${readCsv}\n    ${cols}`],
+    ['Display the original DataFrame.', 'df.show();'],
+    ['Display the DataFrame schema.', 'df.printSchema();'],
+    ['Filter CSE students into cse.', `Dataset<Row> cse = df.filter("department = 'CSE'");`],
+    ['Filter marks >= 80 into high.', 'Dataset<Row> high = df.filter("marks >= 80");'],
+    ['Display both filtered DataFrames.', 'cse.show();\nhigh.show();'],
+    ['Print the count of records with marks >= 80.', 'System.out.println(high.count());'],
+    ['Stop the SparkSession.', 'spark.stop();']
+  ]
+};
+
+T.sd = {
+  name: 'Spark DataFrame', sets: 'Sets 3, 8', cls: 'SparkDataFrame', q: [
+    ['Import the required Spark SQL classes.', imp],
+    ['Create a SparkSession.', ses('SparkDataFrame')],
+    ['Read students.csv into Dataset data.', `Dataset<Row> data = ${readCsv};`],
+    ['Create named DataFrame df from data.', 'Dataset<Row> df = data' + cols],
+    ['Display all records.', 'df.show();'],
+    ['Display the schema.', 'df.printSchema();'],
+    ['Select and display name and department.', 'df.select("name", "department").show();'],
+    ['Display records with marks >= 80.', 'df.filter("marks >= 80").show();'],
+    ['Print the total record count.', 'System.out.println(df.count());'],
+    ['Stop the SparkSession.', 'spark.stop();']
+  ]
+};
+
+// =========================================================================
+// 2. STATE & HELPERS
+// =========================================================================
+let topic = 'hive', mode = 'study', i = 0, env, part = 0;
+let done = {}, test = {}, tries = 0, t0 = 0;
+let buf = '', here = null, sshPending = null, nfile = '', hist = [], hp = 0, quiet = false;
+let psBannerShown = false;
+
+try { done = JSON.parse(localStorage.getItem('bdaTermLabWT')) || {}; } catch (e) {}
+const prog = () => mode === 'test' ? test : done;
+const list = () => (prog()[topic] ||= []);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const full = p => {
+  if (!p) return env.cwd;
+  if (p === '~') return '/home/exam';
+  if (p.startsWith('~/')) return '/home/exam/' + p.slice(2);
+  return p.startsWith('/') ? p.replace(/\/+$/, '') || '/' : (env.cwd + '/' + p).replace(/\/+$/, '');
+};
+
+function print(text, cls = 'c-fg') {
+  if (quiet) return;
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = text;
+  $('log').appendChild(d);
+  $('screen').scrollTop = 1e9;
+}
+
+function printHtml(html) {
+  if (quiet) return;
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  $('log').appendChild(d);
+  $('screen').scrollTop = 1e9;
+}
+
+function table(h, r) {
+  const w = h.map((x, j) => Math.max(x.length, ...r.map(a => String(a[j] ?? '').length)));
+  const l = '+' + w.map(n => '-'.repeat(n + 2)).join('+') + '+';
+  const f = a => '| ' + a.map((v, j) => String(v ?? '').padEnd(w[j])).join(' | ') + ' |';
+  return [l, f(h), l, ...r.map(f), l].join('\n');
+}
+
+function promptHtml() {
+  if (sshPending) return `<span class="c-fg">${esc(sshPending.user)}@${esc(sshPending.host)}'s password: </span>`;
+  if (here || buf) return '<span class="c-d">&gt; </span>';
+  if (env.layer === 'ps') return `<span class="c-w">PS ${esc(env.psCwd)}&gt; </span>`;
+  if (env.sh === 'hive') return '<span class="c-y">hive&gt; </span>';
+  if (env.sh === 'pig') return '<span class="c-c">grunt&gt; </span>';
+  const host = env.layer === 'ssh' ? `${env.sshUser}@bda-lab` : 'student@DESKTOP-BDA';
+  const shortCwd = env.cwd.replace('/home/exam', '~');
+  return `<span class="c-g">${esc(host)}</span><span class="c-w">:</span><span class="c-b">${esc(shortCwd)}</span><span class="c-w">$ </span>`;
+}
+
+// =========================================================================
+// 3. LAYER 1: WINDOWS POWERSHELL ENGINE
+// =========================================================================
+const PS_DIRS = {
+  'C:\\Users\\student': ['bda_lab', 'Desktop', 'Documents', 'Downloads'],
+  'C:\\Users\\student\\bda_lab': ['hive', 'hdfs', 'pig', 'SparkFilter', 'SparkDataFrame'],
+  'C:\\Users\\student\\Desktop': [],
+  'C:\\Users\\student\\Documents': ['BDA_External_Guide.pdf'],
+  'C:\\Users\\student\\Downloads': []
+};
+
+function runPowerShell(raw) {
+  const c = raw.trim();
+  if (!c) return false;
+  const a = c.split(/\s+/);
+  const cmd = a[0].toLowerCase();
+
+  if (cmd === 'cls' || cmd === 'clear' || cmd === 'clear-host') {
+    $('log').innerHTML = '';
+    return false;
+  }
+  if (cmd === 'wsl' || cmd === 'ubuntu' || cmd === 'bash') {
+    if (a[1] === '-l' || a[1] === '--list') {
+      print('  NAME            STATE           VERSION\n* Ubuntu-22.04    Running         2');
+      return false;
+    }
+    if (a[1] === '--status') {
+      print('Default Distribution: Ubuntu-22.04\nDefault Version: 2\nWSL version: 2.3.26.0\nKernel version: 5.15.153.1-2');
+      return false;
+    }
+    env.layer = 'wsl';
+    env.sh = 'sh';
+    print('Welcome to Ubuntu 22.04.4 LTS (GNU/Linux 5.15.153.1-microsoft-standard-WSL2 x86_64)', 'c-d');
+    return false;
+  }
+  if (cmd === 'ssh') {
+    const target = a[1] || 'exam@192.168.5.108';
+    const [u, h] = target.includes('@') ? target.split('@') : ['exam', target];
+    sshPending = { user: u, host: h, from: 'ps' };
+    return false;
+  }
+  if (cmd === 'pwd' || cmd === 'get-location' || cmd === 'gl') {
+    print(`\nPath\n----\n${env.psCwd}\n`);
+    return false;
+  }
+  if (cmd === 'ls' || cmd === 'dir' || cmd === 'get-childitem' || cmd === 'gci') {
+    const items = PS_DIRS[env.psCwd] || [];
+    let out = `\n    Directory: ${env.psCwd}\n\nMode                 LastWriteTime         Length Name\n----                 -------------         ------ ----`;
+    items.forEach(name => {
+      const isFile = name.includes('.');
+      out += `\n${isFile ? '-a----' : 'd-----'}        12/14/2026   5:10 PM ${isFile ? '        245760' : '              '} ${name}`;
+    });
+    print(out + '\n');
+    return false;
+  }
+  if (cmd === 'cd' || cmd === 'set-location') {
+    const t = a[1];
+    if (!t || t === '~') { env.psCwd = 'C:\\Users\\student'; return false; }
+    if (t === '..') {
+      if (env.psCwd !== 'C:\\Users\\student') env.psCwd = env.psCwd.replace(/\\[^\\]+$/, '');
+      return false;
+    }
+    const next = env.psCwd + '\\' + t.replace(/[\\/]+$/, '');
+    if (next in PS_DIRS) { env.psCwd = next; return false; }
+    print(`Set-Location : Cannot find path '${next}' because it does not exist.`, 'c-r');
+    return true;
+  }
+  if (cmd === 'whoami') { print('desktop-bda\\student'); return false; }
+  if (cmd === 'hostname') { print('DESKTOP-BDA'); return false; }
+  if (cmd === 'get-date' || cmd === 'date') { print(new Date().toString()); return false; }
+  if (cmd === 'echo' || cmd === 'write-output') { print(c.slice(a[0].length).trim()); return false; }
+  if (cmd === 'ipconfig') {
+    print('\nWindows IP Configuration\n\nEthernet adapter Ethernet:\n   IPv4 Address. . . . . . . . . . . : 192.168.5.42\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n\nEthernet adapter vEthernet (WSL):\n   IPv4 Address. . . . . . . . . . . : 172.24.160.1\n   Subnet Mask . . . . . . . . . . . : 255.255.240.0\n');
+    return false;
+  }
+  if (cmd === 'ping') {
+    const h = a[1] || '192.168.5.108';
+    print(`\nPinging ${h} with 32 bytes of data:\nReply from ${h}: bytes=32 time=2ms TTL=64\nReply from ${h}: bytes=32 time=1ms TTL=64\nReply from ${h}: bytes=32 time=2ms TTL=64\nReply from ${h}: bytes=32 time=1ms TTL=64\n\nPing statistics for ${h}:\n    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)`);
+    return false;
+  }
+  if (cmd === 'help') {
+    print('PowerShell commands: wsl, wsl -l -v, wsl --status, ssh exam@192.168.5.108, ls, dir, pwd, cd, cls, whoami, hostname, ipconfig, ping, Get-Date', 'c-c');
+    return false;
+  }
+  if (cmd === 'hdfs' || cmd === 'hive' || cmd === 'pig') {
+    print(`${a[0]} : The term '${a[0]}' is not recognized as the name of a cmdlet, function, script file, or operable program.\nAt line:1 char:1\n+ ${c}\n+ ~~~~`, 'c-r');
+    print("Tip: Type 'wsl' or 'ssh exam@192.168.5.108' (or click the Ubuntu (WSL) tab) to run Hadoop commands.", 'c-y');
+    return true;
+  }
+  print(`${a[0]} : The term '${a[0]}' is not recognized as the name of a cmdlet, function, script file, or operable program.`, 'c-r');
+  return true;
+}
+
+// =========================================================================
+// 4. LAYER 2 & 3: WSL / SSH LINUX + HDFS + HIVE + PIG ENGINES
+// =========================================================================
+function runLinux(c) {
+  const a = c.split(/\s+/);
+  let m;
+
+  if (c === 'exit' || c === 'logout') {
+    if (env.layer === 'ssh') {
+      print(`Connection to ${env.sshHost} closed.`, 'c-d');
+      env.layer = 'wsl';
+      return false;
+    }
+    print('logout', 'c-d');
+    switchToPS();
+    return false;
+  }
+  if (c === 'powershell.exe' || c === 'pwsh.exe') {
+    switchToPS();
+    return false;
+  }
+  if (a[0] === 'ssh') {
+    const target = a[1] || 'exam@192.168.5.108';
+    const [u, h] = target.includes('@') ? target.split('@') : ['exam', target];
+    sshPending = { user: u, host: h, from: 'wsl' };
+    return false;
+  }
+  if (c === 'hive') {
+    env.sh = 'hive';
+    print('Logging initialized using configuration in jar:file:/opt/hive/lib/hive-common.jar', 'c-d');
+    return false;
+  }
+  if (/^pig(\s+-x\s+local)?$/.test(c)) {
+    env.sh = 'pig';
+    print('INFO pig.Main: Apache Pig version 0.17.0 (local mode)', 'c-d');
+    return false;
+  }
+  if (m = c.match(/^pig\s+(?:-x\s+local\s+)?(\S+\.pig)$/)) {
+    const f = env.files[full(m[1])];
+    if (f == null) { print('ERROR 2997: File not found: ' + m[1], 'c-r'); return true; }
+    env.sh = 'pig';
+    f.replace(/--.*$/gm, '').split(';').filter(x => x.trim()).forEach(x => {
+      const err = runPig(x.trim());
+      if (!err) grade(x.trim() + ';');
+    });
+    env.sh = 'sh';
+    return false;
+  }
+  if (c === 'pwd') { print(env.cwd); return false; }
+  if (c === 'whoami') { print(env.layer === 'ssh' ? env.sshUser : 'student'); return false; }
+  if (c === 'hostname') { print(env.layer === 'ssh' ? 'bda-lab' : 'DESKTOP-BDA'); return false; }
+  if (c === 'uname -a') {
+    print(env.layer === 'ssh'
+      ? 'Linux bda-lab 5.15.0-105-generic #115-Ubuntu SMP x86_64 GNU/Linux'
+      : 'Linux DESKTOP-BDA 5.15.153.1-microsoft-standard-WSL2 #1 SMP x86_64 GNU/Linux');
+    return false;
+  }
+  if (c === 'wslpath -w .') { print('\\\\wsl.localhost\\Ubuntu-22.04' + env.cwd.replace(/\//g, '\\')); return false; }
+  if (c === 'explorer.exe .') { print('Opening Windows File Explorer at ' + env.cwd, 'c-c'); return false; }
+  if (c === 'jps') { print('2481 NameNode\n2630 DataNode\n3102 ResourceManager\n3258 NodeManager\n4127 Jps'); return false; }
+  if (c === 'java -version') { print('openjdk version "11.0.21" 2023-10-17\nOpenJDK 64-Bit Server VM (build 11.0.21+9)'); return false; }
+  if (c === 'hive --version' || c === 'hive -version') { print('Hive 3.1.3'); return false; }
+  if (c === 'pig -version') { print('Apache Pig version 0.17.0 (r1797386)'); return false; }
+  if (c === 'spark-submit --version' || c === 'spark-submit -version') { print('Apache Spark version 3.5.0'); return false; }
+  if (c === 'clear') { $('log').innerHTML = ''; return false; }
+  if (c === 'history') { print(hist.map((x, idx) => `${String(idx + 1).padStart(4)}  ${x}`).join('\n')); return false; }
+  if (c === 'help') {
+    print('Linux/WSL commands: ls, cd, mkdir, cat, rm, cp, mv, touch, echo, nano <file>, pwd, whoami, uname -a, jps, ssh exam@192.168.5.108, hive, pig -x local, hdfs dfs <op>, exit', 'c-c');
+    return false;
+  }
+
+  if (a[0] === 'cd') {
+    const d = !a[1] || a[1] === '~' ? '/home/exam' : a[1] === '..' ? (env.cwd.replace(/\/[^/]+$/, '') || '/') : full(a[1]);
+    if (env.dirs.has(d)) { env.cwd = d; return false; }
+    print(`bash: cd: ${a[1]}: No such file or directory`, 'c-r');
+    return true;
+  }
+  if (a[0] === 'mkdir') {
+    a.slice(1).filter(x => !x.startsWith('-')).forEach(x => env.dirs.add(full(x)));
+    return false;
+  }
+  if (a[0] === 'touch' && a[1]) {
+    const p = full(a[1]);
+    if (!(p in env.files)) env.files[p] = '';
+    return false;
+  }
+  if (a[0] === 'echo') { print(c.slice(5)); return false; }
+  if (a[0] === 'ls') {
+    const long = a.some(x => x === '-l' || x === '-la' || x === '-al');
+    const target = a.slice(1).find(x => !x.startsWith('-'));
+    const p = target ? full(target) : env.cwd;
+    const pref = p === '/' ? '/' : p + '/';
+    const items = [...env.dirs, ...Object.keys(env.files)]
+      .filter(x => x.startsWith(pref) && !x.slice(pref.length).includes('/'));
+    if (long) {
+      items.forEach(x => {
+        const isD = env.dirs.has(x);
+        const name = x.slice(pref.length);
+        const sz = isD ? 4096 : (env.files[x]?.length || 0);
+        printHtml(`<span class="c-fg">${isD ? 'drwxr-xr-x' : '-rw-r--r--'} 1 exam exam ${String(sz).padStart(5)} Dec 14 17:10 </span><span class="${isD ? 'c-b' : 'c-w'}">${esc(name)}</span>`);
+      });
+    } else {
+      printHtml(items.map(x => `<span class="${env.dirs.has(x) ? 'c-b' : 'c-w'}">${esc(x.slice(pref.length))}</span>`).join('  '));
+    }
+    return false;
+  }
+  if (a[0] === 'cat') {
+    const f = env.files[full(a[1] || '')];
+    if (f == null) { print(`cat: ${a[1] || ''}: No such file or directory`, 'c-r'); return true; }
+    print(f.trimEnd());
+    return false;
+  }
+  if (a[0] === 'rm' && a[1]) {
+    const p = full(a.slice(1).find(x => !x.startsWith('-')));
+    if (p in env.files) { delete env.files[p]; return false; }
+    print(`rm: cannot remove '${a[1]}': No such file or directory`, 'c-r');
+    return true;
+  }
+  if (a[0] === 'cp' && a[1] && a[2]) {
+    const src = env.files[full(a[1])];
+    if (src == null) { print(`cp: cannot stat '${a[1]}': No such file or directory`, 'c-r'); return true; }
+    env.files[full(a[2])] = src;
+    return false;
+  }
+  if (a[0] === 'mv' && a[1] && a[2]) {
+    const sp = full(a[1]);
+    if (!(sp in env.files)) { print(`mv: cannot stat '${a[1]}': No such file or directory`, 'c-r'); return true; }
+    env.files[full(a[2])] = env.files[sp];
+    delete env.files[sp];
+    return false;
+  }
+  if (a[0] === 'nano' && a[1]) {
+    if (quiet) return false;
+    nfile = full(a[1]);
+    $('nname').textContent = 'GNU nano 6.2   ' + a[1];
+    $('ntext').value = env.files[nfile] || '';
+    $('nmsg').textContent = '';
+    view();
+    setTimeout(() => $('ntext').focus());
+    return false;
+  }
+  if (a[0] === 'hdfs' && a[1] === 'dfs') return runHdfs(a.slice(2));
+
+  print(`bash: ${a[0]}: command not found`, 'c-r');
+  return true;
+}
+
+function runHdfs(args) {
+  const op = args[0];
+  const h = env.h;
+  const clean = p => (p || '').replace(/(.)\/+$/, '$1');
+  const no = p => { print(`${(op || '').slice(1)}: \`${p}': No such file or directory`, 'c-r'); return true; };
+
+  // Handle -stat BEFORE generic path parsing so "%b" is not treated as a path
+  if (op === '-stat') {
+    const pathArg = clean(args.length >= 3 ? args[2] : args[1]);
+    const fmt = args.length >= 3 ? args[1].replace(/^['"]|['"]$/g, '') : '%y';
+    const v = h.files[pathArg];
+    if (v == null) return no(pathArg);
+    const bytes = new TextEncoder().encode(v).length;
+    print(fmt.replace(/%b/g, String(bytes)).replace(/%n/g, pathArg.split('/').pop()));
+    return false;
+  }
+
+  const cleanArgs = args.slice(1).filter(x => !x.startsWith('-'));
+  const x = clean(cleanArgs[0]), y = clean(cleanArgs[1]);
+  const into = (d, s) => h.dirs.has(d) ? d + '/' + s.split('/').pop() : d;
+  const write = (p, v) => {
+    const parent = p.replace(/\/[^/]+$/, '') || '/';
+    if (!h.dirs.has(parent)) return !no(p);
+    if (p in h.files) { print(`${op.slice(1)}: \`${p}': File exists`, 'c-r'); return false; }
+    h.files[p] = v;
+    return true;
+  };
+
+  if (op === '-mkdir') {
+    let p = '';
+    x.split('/').filter(Boolean).forEach(s => h.dirs.add(p += '/' + s));
+    return false;
+  }
+  if (op === '-ls') {
+    const target = x || '/';
+    if (!h.dirs.has(target)) return no(target);
+    const pref = target === '/' ? '/' : target + '/';
+    const k = [...h.dirs, ...Object.keys(h.files)]
+      .filter(p => p !== target && p.startsWith(pref) && !p.slice(pref.length).includes('/'));
+    if (k.length) {
+      print(`Found ${k.length} items\n` + k.map(p =>
+        (h.dirs.has(p) ? 'drwxr-xr-x   -' : '-rw-r--r--   1') +
+        ' exam supergroup ' + String(h.files[p]?.length || 0).padStart(6) + ' ' + p
+      ).join('\n'));
+    }
+    return false;
+  }
+  if (op === '-put' || op === '-copyFromLocal') {
+    const v = env.files[full(x)];
+    if (v == null) return no(x);
+    return !write(into(y, x), v);
+  }
+  const v = h.files[x];
+  if (v == null) return no(x);
+  if (op === '-cat') { print(v.trimEnd()); return false; }
+  if (op === '-get' || op === '-copyToLocal') {
+    const d = full(y);
+    env.files[env.dirs.has(d) ? d + '/' + x.split('/').pop() : d] = v;
+    return false;
+  }
+  if (op === '-cp') return !write(into(y, x), v);
+  if (op === '-mv') {
+    if (write(into(y, x), v)) { delete h.files[x]; return false; }
+    return true;
+  }
+  if (op === '-rm') {
+    delete h.files[x];
+    print('Deleted ' + x, 'c-g');
+    return false;
+  }
+  print(op + ': Unknown command', 'c-r');
+  return true;
+}
+
+function runHive(c) {
+  const s = c.replace(/;$/, '').replace(/\s+/g, ' ').trim(), v = env.hv;
+  let m;
+  if (/^(exit|quit)$/i.test(s)) { env.sh = 'sh'; return false; }
+  if (m = s.match(/^create database (?:if not exists )?(\w+)$/i)) {
+    if (!v.dbs.includes(m[1])) v.dbs.push(m[1]);
+    print('OK', 'c-g');
+    return false;
+  }
+  if (m = s.match(/^use (\w+)$/i)) {
+    if (!v.dbs.includes(m[1])) { print('FAILED: Database does not exist: ' + m[1], 'c-r'); return true; }
+    v.db = m[1];
+    print('OK', 'c-g');
+    return false;
+  }
+  if (/^show databases$/i.test(s)) { print('OK\n' + v.dbs.join('\n')); return false; }
+  if (/^show tables$/i.test(s)) { print('OK\n' + Object.keys(v.t).join('\n')); return false; }
+  if (/^describe students$/i.test(s)) {
+    if (!v.t.students) { print('FAILED: Table not found students', 'c-r'); return true; }
+    print('OK\nid\tint\nname\tstring\ndepartment\tstring\nage\tint\nmarks\tint');
+    return false;
+  }
+  if (/^create table (?:if not exists )?students ?\(/i.test(s)) {
+    if (v.t.students) { print('FAILED: Table students already exists', 'c-r'); return true; }
+    v.t.students = [];
+    print('OK', 'c-g');
+    return false;
+  }
+  if (m = s.match(/^load data local inpath '([^']+)' (overwrite )?into table students$/i)) {
+    const f = env.files[full(m[1])];
+    if (!v.t.students) { print('FAILED: Table not found students', 'c-r'); return true; }
+    if (f == null) { print('FAILED: Invalid path ' + m[1], 'c-r'); return true; }
+    if (m[2]) v.t.students = [];
+    v.t.students.push(...f.trim().split('\n').map(l => l.split(',')));
+    print('Loading data to table ' + v.db + '.students\nOK', 'c-g');
+    return false;
+  }
+  if (m = s.match(/^select (.+?) from students(?: group by (\w+))?(?: having avg\(marks\) ?> ?(\d+))?(?: (?:order|sort) by (\w+)( asc| desc)?)?$/i)) {
+    if (!v.t.students) { print('FAILED: Table not found students', 'c-r'); return true; }
+    const cols = ['id', 'name', 'department', 'age', 'marks'];
+    const col = n => cols.indexOf(n.toLowerCase());
+    let rows = [...v.t.students];
+    const sel = m[1].split(/ ?, ?/);
+    const agg = (e, g) => {
+      const x = e.match(/^(sum|avg|min|max|count)\((\*|\w+)\)$/i);
+      if (!x) return g[0]?.[col(e)] ?? 'NULL';
+      const f = x[1].toLowerCase();
+      if (f === 'count') return g.length;
+      const nums = g.map(r => +r[col(x[2])]);
+      const sum = nums.reduce((p, q) => p + q, 0);
+      return f === 'sum' ? sum : f === 'avg' ? +(sum / g.length).toFixed(2) : Math[f](...nums);
+    };
+    if (sel.some(e => e !== '*' && col(e.replace(/^\w+\(|\)$/g, '')) < 0 && !/count\(\*\)/i.test(e))) {
+      print('FAILED: SemanticException Invalid column reference', 'c-r');
+      return true;
+    }
+    if (m[4]) rows.sort((p, q) => (+p[col(m[4])] - +q[col(m[4])]) * (/desc/i.test(m[5] || '') ? -1 : 1));
+    const head = sel[0] === '*' ? cols : sel;
+    let out = rows;
+    if (m[2] || /\(/.test(m[1])) {
+      let groups = [rows];
+      if (m[2]) {
+        const gIdx = col(m[2]), map = new Map();
+        rows.forEach(r => {
+          const k = r[gIdx];
+          if (!map.has(k)) map.set(k, []);
+          map.get(k).push(r);
+        });
+        groups = [...map.values()];
+      }
+      if (m[3]) groups = groups.filter(x => agg('avg(marks)', x) > +m[3]);
+      out = groups.map(x => sel.map(e => agg(e, x)));
+      print('Query ID = exam_' + Date.now() + '\nStage-1 map = 100%,  reduce = 100%', 'c-d');
+    } else if (sel[0] !== '*') {
+      out = rows.map(r => sel.map(e => r[col(e)]));
+    }
+    print('OK\n' + table(head, out) + `\n${out.length} row(s) selected`);
+    return false;
+  }
+  print("FAILED: ParseException cannot recognize input near '" + s.split(' ')[0] + "'", 'c-r');
+  return true;
+}
+
+function runPig(c) {
+  const s = c.replace(/;$/, '').replace(/\s+/g, ' ').trim(), r = env.rel;
+  let m;
+  if (/^(quit|exit)$/i.test(s)) { env.sh = 'sh'; return false; }
+  const bad = n => { print(`ERROR 1025: Invalid alias or field: ${n}`, 'c-r'); return true; };
+
+  if (m = s.match(/^(\w+) ?= ?load '([^']+)' using pigstorage ?\('(.)'\) as ?\((.+)\)$/i)) {
+    const f = env.files[full(m[2])];
+    if (f == null) { print('ERROR 2118: Input path does not exist: ' + m[2], 'c-r'); return true; }
+    const k = m[4].split(',').map(x => x.trim().split(':').map(y => y.trim()));
+    r[m[1]] = { k, d: f.trim().split('\n').map(l => l.split(m[3])) };
+    return false;
+  }
+  if (m = s.match(/^(\w+) ?= ?foreach (\w+) generate (.+)$/i)) {
+    const a = r[m[2]];
+    if (!a) return bad(m[2]);
+    const ix = m[3] === '*' ? a.k.map((_, j) => j) : m[3].split(',').map(x => a.k.findIndex(k => k[0] === x.trim()));
+    if (ix.includes(-1)) return bad(m[3]);
+    r[m[1]] = { k: ix.map(j => a.k[j]), d: a.d.map(d => ix.map(j => d[j])) };
+    return false;
+  }
+  if (m = s.match(/^(\w+) ?= ?filter (\w+) by (\w+) ?(>=|<=|==|>|<) ?(\d+)$/i)) {
+    const a = r[m[2]], j = a ? a.k.findIndex(k => k[0] === m[3]) : -1;
+    if (j < 0) return bad(m[3]);
+    const n = +m[5], ok = { '>=': x => x >= n, '<=': x => x <= n, '==': x => x === n, '>': x => x > n, '<': x => x < n }[m[4]];
+    r[m[1]] = { k: a.k, d: a.d.filter(d => ok(+d[j])) };
+    return false;
+  }
+  if (m = s.match(/^(dump|describe) (\w+)$/i)) {
+    const a = r[m[2]];
+    if (!a) return bad(m[2]);
+    if (/desc/i.test(m[1])) {
+      print(`${m[2]}: {${a.k.map(k => k.join(': ')).join(',')}}`);
+      return false;
+    }
+    print('INFO mapReduceLayer.MapReduceLauncher: 100% complete', 'c-d');
+    print(a.d.map(d => '(' + d.join(',') + ')').join('\n'));
+    return false;
+  }
+  print(`ERROR 1200: Syntax error near '${s.split(' ')[0]}'`, 'c-r');
+  return true;
+}
+
+// =========================================================================
+// 5. GRADING & SUBMISSION
+// =========================================================================
+const norm = s => s
+  .replace(/'[^'\n]*\/(students\.csv)'/g, "'$1'")
+  .replace(/--.*$/gm, '')
+  .trim()
+  .replace(/;$/, '')
+  .replace(/\s+/g, ' ')
+  .replace(/ ?([(),=<>:]) ?/g, '$1')
+  .replace(/(\S)\/(?= |$)/g, '$1');
+
+const parts = () => T[topic].q[i][1].split('\n~\n');
+const same = (a, b) => {
+  if (topic === 'hdfs') {
+    const na = norm(a), nb = norm(b);
+    return na === nb || (nb === 'mkdir -p output' && na === 'mkdir output') || (nb.includes(' -put ') && na === nb.replace(' -put ', ' -copyFromLocal '));
+  }
+  const na = norm(a).toLowerCase(), nb = norm(b).toLowerCase();
+  return na === nb || (topic === 'hive' && i === 5 && na === 'select * from students order by marks');
+};
+
+function exec(c) {
+  if (env.layer === 'ps') return runPowerShell(c);
+  if (env.sh === 'hive') return runHive(c);
+  if (env.sh === 'pig') return runPig(c);
+  return runLinux(c);
+}
+
+function grade(c) {
+  if (list()[i] || env.layer === 'ps') return;
+  const p = parts()[part];
+  if (same(c, p)) {
+    if (++part === parts().length) pass();
+    else status(`Good. ${part} of ${parts().length} commands done.`);
+  } else if (!/^(clear|ls|pwd|cat |cd |nano |hive$|pig|exit|quit|ssh |whoami|hostname|jps|help|history)/.test(c)) {
+    tries++;
+    status('Not the answer to this step yet.', false);
+    stats();
+  }
+}
+
+function submit(line) {
+  // Handle SSH password prompt
+  if (sshPending) {
+    printHtml(promptHtml());
+    const info = sshPending;
+    sshPending = null;
+    env.layer = 'ssh';
+    env.sh = 'sh';
+    env.sshUser = info.user;
+    env.sshHost = info.host;
+    print(`Welcome to Ubuntu 22.04.4 LTS (GNU/Linux 5.15.0-105-generic x86_64)\nLast login: Mon Dec 14 16:45:12 2026 from 192.168.5.42`, 'c-d');
+    view();
+    return;
+  }
+
+  printHtml(promptHtml() + `<span class="c-w">${esc(line)}</span>`);
+
+  // Handle heredoc
+  if (here) {
+    if (line.trim() === here.end) {
+      const c = `cat > ${here.f} <<'EOF'\n${here.lines.join('\n')}\nEOF`;
+      env.files[full(here.f)] = here.lines.join('\n') + '\n';
+      here = null;
+      grade(c);
+    } else {
+      here.lines.push(line);
+    }
+    return view();
+  }
+
+  const c = (buf + '\n' + line).trim();
+  if (!c) return view();
+
+  // Start heredoc in bash
+  if (env.layer !== 'ps' && env.sh === 'sh') {
+    const m = c.match(/^cat\s*>\s*(\S+)\s*<<\s*['"]?(\w+)['"]?$/);
+    if (m) { here = { f: m[1], end: m[2], lines: [] }; return view(); }
+    if (c.endsWith('\\')) { buf = c.replace(/\\$/, ''); return view(); }
+  }
+
+  // Wait for semicolon in hive> or grunt>
+  if (env.layer !== 'ps' && (env.sh === 'hive' || env.sh === 'pig') && !c.endsWith(';') && !/^(exit|quit)$/i.test(c)) {
+    buf = c;
+    return view();
+  }
+
+  buf = '';
+  hist.push(c);
+  hp = hist.length;
+
+  const hadErr = exec(c);
+  if (!hadErr) grade(c);
+  else { tries++; stats(); }
+  view();
+}
+
+// =========================================================================
+// 6. STATE, NAVIGATION & UI RENDERING
+// =========================================================================
+function fresh(upto) {
+  env = {
+    layer: 'wsl',
+    psCwd: 'C:\\Users\\student',
+    sshUser: 'exam',
+    sshHost: '192.168.5.108',
+    sh: 'sh',
+    cwd: '/home/exam/bda_lab/' + topic,
+    dirs: new Set(['/', '/home', '/home/exam', '/home/exam/bda_lab', '/home/exam/bda_lab/' + topic]),
+    files: {},
+    h: { dirs: new Set(['/', '/user', '/user/student', '/user/student/bda']), files: {} },
+    hv: { dbs: ['default'], db: 'default', t: {} },
+    rel: {}
+  };
+  const w = env.cwd + '/';
+  env.files[w + 'students.csv'] = topic === 'hdfs' ? S3 : S6;
+  if (topic === 'pig') env.files[w + 'passwd_sample.txt'] = PW;
+
+  quiet = true;
+  if (!T[topic].cls) {
+    T[topic].q.slice(0, upto).forEach(q => q[1].split('\n~\n').forEach(c => {
+      const h = c.match(/^cat > (\S+) <<'EOF'\n([\s\S]*)\nEOF$/);
+      if (h) return void (env.files[full(h[1])] = h[2] + '\n');
+      if (topic !== 'hdfs' && env.sh === 'sh') env.sh = topic;
+      exec(c);
+    }));
+  }
+  quiet = false;
+}
+
+function switchToPS() {
+  env.layer = 'ps';
+  env.sh = 'sh';
+  if (!psBannerShown) {
+    psBannerShown = true;
+    print('Windows PowerShell\nCopyright (C) Microsoft Corporation. All rights reserved.\n', 'c-fg');
+  }
+  view();
+  $('cmd').focus();
+}
+
+function switchToWSL() {
+  if (env.layer === 'ps') env.layer = 'wsl';
+  view();
+  $('cmd').focus();
+}
+
+function skeleton(upto) {
+  const q = T[topic].q, ind = s => s.replace(/^/gm, '        ');
+  return `${upto ? q[0][1] : '// import here'}\n\npublic class ${T[topic].cls} {\n    public static void main(String[] args) {\n${q.slice(1, upto).map(x => ind(x[1])).join('\n')}\n        \n    }\n}\n`;
+}
+
+function go(n, sequential = false) {
+  i = n; part = 0; buf = ''; here = null; sshPending = null; nfile = '';
+  if (mode === 'study' && !sequential) {
+    fresh(i);
+    $('log').innerHTML = '';
+    print('Ubuntu (WSL) ready. Data files are in this folder (try ls). Switch to PowerShell tab anytime.', 'c-d');
+    if (T[topic].cls) $('code').value = skeleton(i);
+  }
+  $('out').textContent = '';
+  $('ansBox').hidden = true;
+  status(list()[i] ? 'Completed.' : '');
+  view();
+}
+
+function start(id = topic) {
+  topic = id; hist = []; tries = 0; t0 = Date.now(); psBannerShown = false;
+  if (mode === 'test') {
+    test[topic] = [];
+    fresh(0);
+    $('log').innerHTML = '';
+    print('Test started in Ubuntu (WSL). Type the commands in order.', 'c-d');
+    $('code').value = T[topic].cls ? skeleton(0) : '';
+    go(0, true);
+  } else {
+    go(0, false);
+  }
+}
+
+function status(m, ok = true) {
+  $('status').textContent = m;
+  $('status').style.color = ok ? 'var(--ok)' : 'var(--bad)';
+}
+
+function pass() {
+  list()[i] = true;
+  if (mode === 'study') try { localStorage.setItem('bdaTermLabWT', JSON.stringify(done)); } catch (e) {}
+  const all = list().filter(Boolean).length === 10;
+  status(all ? (mode === 'test' ? `Test complete: 10/10 in ${clock()}, ${tries} wrong attempts.` : 'All 10 done.') : 'Step complete. Choose Next.');
+  view();
+}
+
+const clock = () => {
+  const s = (Date.now() - t0) / 1000 | 0;
+  return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function stats() {
+  const n = Object.values(done).reduce((a, l) => a + l.filter(Boolean).length, 0);
+  $('stats').textContent = mode === 'test' ? `Time ${clock()}  Wrong tries ${tries}` : `${n} of 50 practised`;
+}
+
+function view() {
+  const t = T[topic], L = list(), java = !!t.cls;
+  $('tabs').replaceChildren(...Object.keys(T).map(k => {
+    const b = document.createElement('button');
+    b.textContent = `${T[k].name}  ${(prog()[k] || []).filter(Boolean).length}/10`;
+    b.className = k === topic ? 'on' : '';
+    b.onclick = () => start(k);
+    return b;
+  }));
+  $('steps').replaceChildren(...t.q.map((q, n) => {
+    const b = document.createElement('button');
+    b.textContent = n + 1;
+    b.className = (n === i ? 'on ' : '') + (L[n] ? 'done' : '');
+    b.disabled = mode === 'test' && n > 0 && !L[n - 1];
+    b.onclick = () => go(n, false);
+    return b;
+  }));
+
+  $('title').textContent = `${i + 1}. ${t.q[i][0]}`;
+  $('where').textContent = `${t.sets}. ${java ? 'Write it in the editor, then check the step.' : topic === 'hive' ? 'Run at hive> (type hive in WSL/SSH first).' : topic === 'pig' ? 'Run at grunt> (type pig -x local in WSL/SSH first).' : 'Run in WSL/SSH Linux shell.'}`;
+  $('help').hidden = mode === 'test';
+  $('ans').textContent = t.q[i][1].replace(/\n~\n/g, '\n');
+  $('type').textContent = java ? 'Insert into editor' : 'Type it for me';
+  $('mStudy').className = mode === 'study' ? 'on' : '';
+  $('mTest').className = mode === 'test' ? 'on' : '';
+  $('prev').disabled = !i;
+  $('next').disabled = i === 9 || (mode === 'test' && !L[i]);
+
+  // Workspace tabs & panes
+  $('wtTermTabs').hidden = java;
+  $('wtJavaTabs').hidden = !java;
+  $('check').hidden = !java;
+  $('javaBox').hidden = !java;
+  $('screen').hidden = java || !!nfile;
+  $('nano').hidden = !nfile;
+
+  if (java) {
+    $('javaTabLabel').textContent = t.cls + '.java';
+  } else {
+    $('tabPS').classList.toggle('active', env.layer === 'ps');
+    $('tabWSL').classList.toggle('active', env.layer !== 'ps');
+    $('tabWSLLabel').textContent = env.layer === 'ssh' ? `SSH: ${env.sshUser}@${env.sshHost}` : 'Ubuntu (WSL)';
+    $('prompt').innerHTML = promptHtml();
+    $('cmd').type = sshPending ? 'password' : 'text';
+    $('screen').scrollTop = 1e9;
+  }
+  stats();
+}
+
+// =========================================================================
+// 7. EVENT LISTENERS
+// =========================================================================
+$('tabPS').onclick = switchToPS;
+$('tabWSL').onclick = switchToWSL;
+
+$('check').onclick = () => {
+  const clean = s => s.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '').replace(/\s+/g, '');
+  const c = clean($('code').value), t = T[topic];
+  let at = 0, miss = -1;
+  t.q.slice(0, i + 1).some((q, n) => {
+    const k = clean(q[1]), p = c.indexOf(k, at);
+    if (p < 0) { miss = n; return true; }
+    at = p + k.length;
+  });
+  const open = c.split('{').length !== c.split('}').length;
+  if (miss >= 0 || open) {
+    tries++; stats();
+    $('out').textContent = open
+      ? 'error: reached end of file while parsing (check braces)'
+      : `${t.cls}.java: step ${miss + 1} is missing, has a typo, or is out of order`;
+    return status('Not yet.', false);
+  }
+  const d = S6.trim().split('\n').map(l => l.split(','));
+  const h = ['id', 'name', 'department', 'age', 'marks'];
+  const all = table(h, d), hi = table(h, d.filter(r => +r[4] >= 80));
+  const schema = 'root\n |-- id: integer\n |-- name: string\n |-- department: string\n |-- age: integer\n |-- marks: integer';
+  const o = topic === 'sf'
+    ? { 3: all, 4: schema, 7: hi + '\n' + hi, 8: '3' }
+    : { 4: all, 5: schema, 6: table(['name', 'department'], d.map(r => [r[1], r[2]])), 7: hi, 8: '6' };
+  $('out').textContent = `$ javac -cp "$SPARK_HOME/jars/*" ${t.cls}.java\n$ jar cf ${t.cls}.jar ${t.cls}.class\n$ spark-submit --class ${t.cls} --master "local[*]" ${t.cls}.jar\n${o[i] || 'Step verified.'}`;
+  pass();
+};
+
+$('cmd').onkeydown = e => {
+  const c = $('cmd');
+  if (e.key === 'Enter') {
+    const v = c.value; c.value = ''; submit(v);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    hp = Math.max(0, Math.min(hist.length, hp + (e.key === 'ArrowUp' ? -1 : 1)));
+    c.value = hist[hp] || '';
+  } else if (e.ctrlKey && e.key === 'c' && c.selectionStart === c.selectionEnd) {
+    printHtml(promptHtml() + esc(c.value) + '^C');
+    c.value = ''; buf = ''; here = null; sshPending = null; view();
+  } else if (e.ctrlKey && e.key === 'l') {
+    e.preventDefault(); $('log').innerHTML = '';
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    const w = c.value.split(' ').pop();
+    const pool = env.layer === 'ps'
+      ? ['wsl', 'ssh', 'dir', 'ls', 'pwd', 'cd', 'cls', 'ipconfig', 'ping', 'whoami']
+      : ['hdfs', 'hive', 'pig', 'nano', 'cat', 'mkdir', 'ls', 'pwd', 'exit', ...Object.keys(env.files).map(p => p.split('/').pop()), ...env.h.dirs, ...Object.keys(env.h.files)];
+    const m = [...new Set(pool)].filter(n => w && n.startsWith(w));
+    if (m.length === 1) c.value += m[0].slice(w.length);
+  }
+};
+
+// Multi-line paste support
+$('cmd').addEventListener('paste', e => {
+  const text = (e.clipboardData || window.clipboardData).getData('text');
+  if (text && text.includes('\n')) {
+    e.preventDefault();
+    text.replace(/\r/g, '').split('\n').forEach(line => submit(line));
+  }
+});
+
+$('screen').onclick = () => { if (!String(getSelection())) $('cmd').focus(); };
+
+// GNU Nano handlers
+const saveNano = () => {
+  const txt = $('ntext').value.replace(/\n?$/, '\n');
+  env.files[nfile] = txt;
+  $('nmsg').textContent = `[ Wrote ${txt.split('\n').length - 1} lines ]`;
+  // Grade HDFS step 8 if notes.txt contains both required lines
+  if (topic === 'hdfs' && i === 7 && nfile.endsWith('/notes.txt') &&
+      txt.includes('Hadoop stores large files across a distributed file system.') &&
+      txt.includes('HDFS supports reliable storage and data access.')) {
+    pass();
+  }
+};
+const quitNano = () => { nfile = ''; view(); $('cmd').focus(); };
+$('nsave').onclick = saveNano;
+$('nexit').onclick = quitNano;
+$('ntext').onkeydown = e => {
+  if (e.ctrlKey && e.key === 'o') { e.preventDefault(); saveNano(); }
+  if (e.ctrlKey && e.key === 'x') { e.preventDefault(); quitNano(); }
+};
+
+// Java editor shortcuts
+$('code').onkeydown = e => {
+  const c = e.target;
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    c.setRangeText('    ', c.selectionStart, c.selectionEnd, 'end');
+  } else if (e.key === 'Enter' && e.ctrlKey) {
+    $('check').click();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const ind = c.value.slice(0, c.selectionStart).split('\n').pop().match(/^\s*/)[0];
+    c.setRangeText('\n' + ind, c.selectionStart, c.selectionEnd, 'end');
+  }
+};
+
+$('show').onclick = () => $('ansBox').hidden = !$('ansBox').hidden;
+
+$('copyAns').onclick = () => {
+  const ta = document.createElement('textarea');
+  ta.value = $('ans').textContent;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); status('Answer copied.'); } catch (e) {}
+  document.body.removeChild(ta);
+};
+
+$('type').onclick = () => {
+  const q = T[topic].q[i][1];
+  if (T[topic].cls) { $('code').value = skeleton(i + 1); return; }
+  if (env.layer === 'ps') submit('wsl');
+  if (topic !== 'hdfs' && env.sh === 'sh') submit(topic === 'hive' ? 'hive' : 'pig -x local');
+  if (topic === 'hdfs' && env.sh !== 'sh') submit('exit;');
+  part = 0;
+  q.split('\n~\n').forEach(c => c.split('\n').forEach(submit));
+};
+
+$('prev').onclick = () => go(i - 1, false);
+$('next').onclick = () => go(i + 1, true);
+$('mStudy').onclick = () => { if (mode !== 'study') { mode = 'study'; start(); } };
+$('mTest').onclick = () => { if (mode !== 'test') { mode = 'test'; start(); } };
+
+let armed = 0;
+$('reset').onclick = () => {
+  if (Date.now() - armed > 3000) {
+    armed = Date.now();
+    return status('Press Restart topic again to clear this topic.', false);
+  }
+  armed = 0;
+  prog()[topic] = [];
+  if (mode === 'study') try { localStorage.setItem('bdaTermLabWT', JSON.stringify(done)); } catch (e) {}
+  start();
+};
+
+setInterval(() => {
+  if (mode === 'test' && (test[topic] || []).filter(Boolean).length < 10) stats();
+}, 1000);
+
+start();
+</script>
+</body>
+</html>
